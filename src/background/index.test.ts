@@ -100,3 +100,23 @@ describe('handleMessage', () => {
     })
   })
 })
+
+describe('REQUEST_MEDIA body', () => {
+  beforeEach(() => {
+    global.chrome = { storage: { sync: { get: jest.fn().mockResolvedValue(mockStorage) } } } as unknown as typeof chrome
+    global.fetch = jest.fn().mockResolvedValue({ ok: true, json: async () => ({ mediaInfo: null }) }) as unknown as typeof fetch
+  })
+  afterEach(() => jest.resetAllMocks())
+
+  const sentBody = () => JSON.parse(((global.fetch as jest.Mock).mock.calls[0][1] as RequestInit).body as string)
+
+  it('asks for all seasons when requesting a show', async () => {
+    await handleMessage({ type: 'REQUEST_MEDIA', tmdbId: 87108, mediaType: 'tv', is4k: false })
+    expect(sentBody()).toEqual({ mediaType: 'tv', mediaId: 87108, is4k: false, seasons: 'all' })
+  })
+
+  it('sends no seasons for a movie', async () => {
+    await handleMessage({ type: 'REQUEST_MEDIA', tmdbId: 157336, mediaType: 'movie', is4k: true })
+    expect(sentBody()).toEqual({ mediaType: 'movie', mediaId: 157336, is4k: true })
+  })
+})

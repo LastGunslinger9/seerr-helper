@@ -285,6 +285,12 @@ function applyButtonState(btn: HTMLButtonElement, state: ExtendedUiState): void 
   btn.textContent = label
   btn.setAttribute('aria-label', `Seerr: ${STATE_LABELS[state]}`)
   btn.disabled = state === 'loading' || state === 'requesting' || state === 'blocklisted'
+  btn.title = ''
+}
+
+function showError(btn: HTMLButtonElement, resp: MessageResponse | null): void {
+  applyButtonState(btn, 'error')
+  btn.title = resp && !resp.ok ? resp.message : 'Extension did not answer, reload the page'
 }
 
 // ── Main ─────────────────────────────────────────────────────────────────────
@@ -379,8 +385,8 @@ async function init(): Promise<void> {
   // Get config to know the Overseerr base URL for link-out
   const configResp = await sendMessage({ type: 'GET_CONFIG' })
   if (!configResp) {
-    applyButtonState(hdBtn, 'error')
-    applyButtonState(fourKBtn, 'error')
+    showError(hdBtn, configResp)
+    showError(fourKBtn, configResp)
     return
   }
   const baseUrl = configResp.ok && 'baseUrl' in configResp ? configResp.baseUrl : null
@@ -449,8 +455,8 @@ async function refreshStatus(
   const resp = await sendMessage({ type: 'GET_MEDIA_STATUS', tmdbId, mediaType })
 
   if (!resp || !resp.ok) {
-    applyButtonState(hdBtn, 'error')
-    applyButtonState(fourKBtn, 'error')
+    showError(hdBtn, resp)
+    showError(fourKBtn, resp)
     return
   }
 
@@ -489,7 +495,7 @@ function attachClickHandler(
       applyButtonState(btn, state)
     })
     btn.addEventListener('click', () => {
-      window.open(`${baseUrl}/movie/${tmdbId}`, '_blank', 'noopener')
+      window.open(`${baseUrl}/${mediaType}/${tmdbId}`, '_blank', 'noopener')
     })
     return
   }
@@ -501,7 +507,7 @@ function attachClickHandler(
       const resp = await sendMessage({ type: 'REQUEST_MEDIA', tmdbId, mediaType, is4k })
 
       if (!resp || !resp.ok) {
-        applyButtonState(btn, 'error')
+        showError(btn, resp)
         return
       }
 

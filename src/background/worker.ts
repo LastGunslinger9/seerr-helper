@@ -106,7 +106,12 @@ export async function handleMessage(message: MessageRequest): Promise<MessageRes
       const res = await fetch(`${config.baseUrl}/api/v1/request`, {
         method: 'POST',
         headers: { 'X-Api-Key': config.apiKey, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ mediaType: message.mediaType, mediaId: message.tmdbId, is4k: message.is4k }),
+        body: JSON.stringify({
+          mediaType: message.mediaType,
+          mediaId: message.tmdbId,
+          is4k: message.is4k,
+          ...(message.mediaType === 'tv' ? { seasons: 'all' } : {}),
+        }),
       })
       if (!res.ok) throw new Error(`Request failed: ${res.status}`)
       // Re-fetch to get the actual updated status

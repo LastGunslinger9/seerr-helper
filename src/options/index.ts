@@ -18,11 +18,22 @@ function setStatus(msg: string, type: 'ok' | 'err' | 'info' | ''): void {
   if (stored['hide_sharing_panel']) hideSharingInput.checked = stored['hide_sharing_panel'] as boolean
 })()
 
+// Chrome can hold back the extension's access to a site; asking here (on a click) shows its Allow prompt.
+function allowAddress(baseUrl: string): Promise<boolean> {
+  let origin: string
+  try { origin = new URL(baseUrl).origin } catch { return Promise.resolve(false) }
+  return chrome.permissions.request({ origins: [`${origin}/*`] })
+}
+
 btnSave.addEventListener('click', async () => {
   const baseUrl = baseUrlInput.value.trim().replace(/\/$/, '')
   const apiKey = apiKeyInput.value.trim()
   if (!baseUrl || !apiKey) {
     setStatus('Both fields are required.', 'err')
+    return
+  }
+  if (!(await allowAddress(baseUrl))) {
+    setStatus('Chrome did not allow access to that address.', 'err')
     return
   }
   await chrome.storage.sync.set({
@@ -38,6 +49,10 @@ btnTest.addEventListener('click', async () => {
   const apiKey = apiKeyInput.value.trim()
   if (!baseUrl || !apiKey) {
     setTestState('err', 'Enter both fields first')
+    return
+  }
+  if (!(await allowAddress(baseUrl))) {
+    setTestState('err', 'Chrome did not allow access to that address')
     return
   }
 
