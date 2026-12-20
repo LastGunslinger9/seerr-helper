@@ -1,89 +1,50 @@
-const baseUrlInput = document.getElementById('base-url') as HTMLInputElement
-const apiKeyInput = document.getElementById('api-key') as HTMLInputElement
-const hideSharingInput = document.getElementById('hide-sharing') as HTMLInputElement
-const btnSave = document.getElementById('btn-save') as HTMLButtonElement
-const btnTest = document.getElementById('btn-test') as HTMLButtonElement
-const statusEl = document.getElementById('status') as HTMLDivElement
+import { loadSettings, saveSettings } from '../shared/settings'
+import { SeerrError, seerrFetch } from '../shared/seerr'
 
-function setStatus(msg: string, type: 'ok' | 'err' | 'info' | ''): void {
-  statusEl.textContent = msg
-  statusEl.className = type
+const form = document.getElementById('form') as HTMLFormElement
+const urlInput = document.getElementById('url') as HTMLInputElement
+const keyInput = document.getElementById('key') as HTMLInputElement
+const saveBtn = document.getElementById('save') as HTMLButtonElement
+const statusEl = document.getElementById('status') as HTMLParagraphElement
+
+void loadSettings().then(s => {
+  urlInput.value = s.seerrUrl
+  keyInput.value = s.apiKey
+})
+
+function setStatus(text: string, kind: 'ok' | 'err' | '' = ''): void {
+  statusEl.textContent = text
+  statusEl.className = kind
 }
 
-// Load saved values on open
-;(async () => {
-  const stored = await chrome.storage.sync.get(['seerr_base_url', 'seerr_api_key', 'hide_sharing_panel'])
-  if (stored['seerr_base_url']) baseUrlInput.value = stored['seerr_base_url'] as string
-  if (stored['seerr_api_key']) apiKeyInput.value = stored['seerr_api_key'] as string
-  if (stored['hide_sharing_panel']) hideSharingInput.checked = stored['hide_sharing_panel'] as boolean
-})()
+form.addEventListener('submit', async event => {
+  event.preventDefault()
+  const seerrUrl = urlInput.value.trim().replace(/\/+$/, '')
+  const apiKey = keyInput.value.trim()
 
-// Chrome can hold back the extension's access to a site; asking here (on a click) shows its Allow prompt.
-function allowAddress(baseUrl: string): Promise<boolean> {
   let origin: string
-  try { origin = new URL(baseUrl).origin } catch { return Promise.resolve(false) }
-  return chrome.permissions.request({ origins: [`${origin}/*`] })
-}
-
-btnSave.addEventListener('click', async () => {
-  const baseUrl = baseUrlInput.value.trim().replace(/\/$/, '')
-  const apiKey = apiKeyInput.value.trim()
-  if (!baseUrl || !apiKey) {
-    setStatus('Both fields are required.', 'err')
-    return
-  }
-  if (!(await allowAddress(baseUrl))) {
-    setStatus('Chrome did not allow access to that address.', 'err')
-    return
-  }
-  await chrome.storage.sync.set({
-    seerr_base_url: baseUrl,
-    seerr_api_key: apiKey,
-    hide_sharing_panel: hideSharingInput.checked,
-  })
-  setStatus('Settings saved.', 'ok')
-})
-
-btnTest.addEventListener('click', async () => {
-  const baseUrl = baseUrlInput.value.trim().replace(/\/$/, '')
-  const apiKey = apiKeyInput.value.trim()
-  if (!baseUrl || !apiKey) {
-    setTestState('err', 'Enter both fields first')
-    return
-  }
-  if (!(await allowAddress(baseUrl))) {
-    setTestState('err', 'Chrome did not allow access to that address')
-    return
-  }
-
-  setTestState('testing', 'Testing…')
   try {
-    // Step 1: confirm it's a Seerr instance by checking the public settings endpoint
-    // and validating the response contains Seerr-specific fields
-    const publicRes = await fetch(`${baseUrl}/api/v1/settings/public`)
-    if (!publicRes.ok) throw new Error(`Cannot reach server (${publicRes.status})`)
-    const publicData = await publicRes.json() as Record<string, unknown>
-    if (!('applicationTitle' in publicData) && !('hideAvailable' in publicData)) {
-      throw new Error('Not a Seerr instance')
-    }
+    const url = new URL(seerrUrl)
+    if (url.protocol !== 'http:' && url.protocol !== 'https:') throw new Error()
+    origin = url.origin
+  } catch {
+    return setStatus('Enter the full address, starting with http:// or https://', 'err')
+  }
+  if (!apiKey) return setStatus('Enter the API key', 'err')
 
-    // Step 2: validate API key via /auth/me
-    const authRes = await fetch(`${baseUrl}/api/v1/auth/me`, {
-      headers: { 'X-Api-Key': apiKey },
-    })
-    if (authRes.status === 403 || authRes.status === 401) throw new Error('Invalid API key')
-    if (!authRes.ok) throw new Error(`Auth check failed (${authRes.status})`)
-    const authData = await authRes.json() as Record<string, unknown>
-    if (!('id' in authData) || !('email' in authData)) throw new Error('Invalid API key')
+  // Must run straight from the click: Chrome only shows its Allow prompt for a user action.
+  const allowed = await chrome.permissions.request({ origins: [`${origin}/*`] })
+  if (!allowed) return setStatus('Chrome was not allowed to reach that address', 'err')
 
-    setTestState('ok', `Connected — ${String(publicData['applicationTitle'] ?? 'Seerr')}`)
+  saveBtn.disabled = true
+  setStatus('Checking…')
+  try {
+    const me = await seerrFetch<{ displayName?: string; username?: string }>(seerrUrl, apiKey, '/auth/me')
+    await saveSettings({ seerrUrl, apiKey })
+    setStatus(`Saved. Connected to Seerr as ${me.displayName || me.username || 'your account'}.`, 'ok')
   } catch (err) {
-    setTestState('err', err instanceof Error ? err.message : 'Connection failed')
+    setStatus(err instanceof SeerrError ? err.message : 'Could not check the connection', 'err')
+  } finally {
+    saveBtn.disabled = false
   }
 })
-
-function setTestState(state: 'testing' | 'ok' | 'err', label: string): void {
-  btnTest.textContent = label
-  btnTest.className = `btn btn-test ${state}`
-  btnTest.disabled = state === 'testing'
-}

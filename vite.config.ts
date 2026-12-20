@@ -5,13 +5,14 @@ import { crx, defineManifest } from '@crxjs/vite-plugin'
 const manifest = defineManifest({
   manifest_version: 3,
   name: 'seerr-helper',
-  version: '1.1.0',
-  description: 'Shows Seerr request status on Letterboxd film pages.',
+  version: '2.0.0',
+  description: 'Request Letterboxd films and shows in Seerr, in HD or 4K.',
   permissions: ['storage'],
+  // Seerr can live at any address; the settings page asks Chrome for the one you enter.
   host_permissions: ['http://*/*', 'https://*/*'],
   content_scripts: [
     {
-      matches: ['*://letterboxd.com/film/*'],
+      matches: ['https://letterboxd.com/film/*'],
       js: ['content/index.ts'],
       run_at: 'document_idle',
     },
@@ -30,19 +31,12 @@ const manifest = defineManifest({
     128: 'icons/icon128.png',
   },
   action: {
-    default_title: 'seerr-helper',
+    default_title: 'seerr-helper settings',
     default_icon: {
       16: 'icons/icon16.png',
       48: 'icons/icon48.png',
-      128: 'icons/icon128.png',
     },
   },
-  web_accessible_resources: [
-    {
-      resources: ['icons/remixicon/remixicon.woff2'],
-      matches: ['https://letterboxd.com/*'],
-    },
-  ],
 })
 
 export default defineConfig({

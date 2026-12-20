@@ -1,7 +1,7 @@
 {
   "name": "seerr-helper",
-  "version": "1.1.0",
-  "description": "Shows Seerr request status on Letterboxd film pages.",
+  "version": "2.0.0",
+  "description": "Request Letterboxd films and shows in Seerr, in HD or 4K.",
   "scripts": {
     "dev": "vite",
     "build": "vite build",
@@ -16,21 +16,20 @@
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/Alsharad/seerr-helper.git"
+    "url": "git+https://github.com/LastGunslinger9/seerr-helper.git"
   },
   "keywords": [],
   "author": "",
   "license": "ISC",
   "bugs": {
-    "url": "https://github.com/Alsharad/seerr-helper/issues"
+    "url": "https://github.com/LastGunslinger9/seerr-helper/issues"
   },
-  "homepage": "https://github.com/Alsharad/seerr-helper#readme",
+  "homepage": "https://github.com/LastGunslinger9/seerr-helper#readme",
   "devDependencies": {
     "@crxjs/vite-plugin": "^2.4.0",
     "@types/chrome": "^0.1.39",
     "@types/jest": "^30.0.0",
     "jest": "^30.3.0",
-    "remixicon": "^4.9.1",
     "ts-jest": "^29.4.9",
     "typescript": "^6.0.2",
     "vite": "^8.0.3"
